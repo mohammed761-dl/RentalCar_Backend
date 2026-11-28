@@ -13,7 +13,7 @@ The first version focuses on the data printed on the client's rental contract. I
 - **RentalDriver**: identifies the first and second driver for a rental.
 - **Payment**: a deposit, payment, or refund linked to a rental.
 
-Only the **Company** module is implemented today. Vehicle, customer, rental, rental-driver, and payment modules are the next milestones.
+All six database models and their migrations are implemented. The **Company** HTTP module is available now; vehicle, customer, rental, rental-driver, and payment HTTP modules are the next milestones.
 
 ## Why the project starts small
 
@@ -177,11 +177,11 @@ venv\Scripts\alembic.exe upgrade head
 
 ### Phase 1 — core rental workflow
 
-1. Company module — completed.
-2. Vehicle module — model, migration, schemas, service, and API.
-3. Customer module — include the driving licence and identity details required by the contract.
-4. Rental and RentalDriver modules — contract number, dates, locations, mileage, fuel, equipment, first driver, and second driver.
-5. Payment module — deposits, payments, refunds, and remaining balance.
+1. Company module — database and API completed.
+2. Vehicle, Customer, Rental, RentalDriver, and Payment — database models and migration completed.
+3. Vehicle module — schemas, service, and API.
+4. Customer module — schemas, service, and API; includes the driving licence and identity details required by the contract.
+5. Rental, RentalDriver, and Payment modules — schemas, services, and APIs for contract dates, locations, mileage, fuel, drivers, deposits, and payments.
 6. Enforce vehicle availability and prevent overlapping rentals.
 7. Add automated tests for the modules and business rules.
 
