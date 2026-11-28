@@ -1,135 +1,89 @@
 # RentalCar Backend
 
-Backend API for a car-rental management system. The product will eventually support multiple rental agencies, vehicles, customers, rental contracts, payments, staff, reservations, maintenance, and reporting. It is being built incrementally so that the first working version stays understandable and reliable.
+FastAPI backend for a car-rental management system. This first version follows the client's paper rental contract: vehicle, drivers, rental dates, mileage, fuel, price, deposits, and payments.
 
 ## Current scope
 
-The first version focuses on the data printed on the client's rental contract. Its core business entities are:
+The implemented first-version entities are:
 
-- **Company**: a rental agency and future tenant/workspace.
-- **Vehicle**: a car owned by a company.
-- **Customer**: a person who can be a primary or secondary driver.
-- **Rental**: the rental contract connecting a vehicle and customer.
-- **RentalDriver**: identifies the first and second driver for a rental.
-- **Payment**: a deposit, payment, or refund linked to a rental.
+- `Company`: rental agency and future tenant/workspace.
+- `Vehicle`: a car owned by a company.
+- `Customer`: a person who may be the first or second driver.
+- `Rental`: the rental contract.
+- `RentalDriver`: identifies primary and secondary drivers for a rental.
+- `Payment`: deposit, payment, or refund for a rental.
 
-All six database models and their migrations are implemented. The **Company** HTTP module is available now; vehicle, customer, rental, rental-driver, and payment HTTP modules are the next milestones.
-
-## Why the project starts small
-
-The paper contract includes vehicle data, driver data, dates, mileage, fuel, price, deposit, and payment information. These must not be placed in one database table:
-
-- A vehicle can appear in many rental contracts over time.
-- A customer can rent many vehicles.
-- A rental is the historical agreement for one customer and one vehicle at a specific time.
-- Payments must remain separate because a rental can have a deposit, several payments, or a refund.
-
-Starting with these entities gives us a usable foundation. Advanced features such as reservations, employees, branches, maintenance, invoices, notifications, and subscriptions will be added through new migrations after the core workflow works correctly.
+Future modules such as authentication, reservations, branches, maintenance, invoices, documents, and reports are intentionally out of scope for now.
 
 ## Architecture
 
-This project uses a **modular monolith**, not microservices.
-
-- One FastAPI application.
-- One PostgreSQL database.
-- One deployment unit.
-- Clear internal modules so the application can grow without becoming disorganized.
-
-Microservices would add unnecessary operational complexity at this stage: separate deployments, network calls, service discovery, distributed logging, and harder transactions. A modular monolith lets us build quickly while keeping clear boundaries. Individual modules can be extracted later only if there is a real need.
-
-### Layer communication
+The project is a **modular monolith**: one FastAPI application and one PostgreSQL database. It is not microservices. Modules are separated internally so the project can grow safely without the deployment and networking complexity of microservices.
 
 ```mermaid
 flowchart LR
-    Client[Frontend or API client] --> Router[Router / Controller]
-    Router --> Schema[Schema validation]
-    Router --> Service[Service]
+    Client[Frontend / Bruno] --> Router[Router / Controller]
+    Router --> Schema[Pydantic schema]
+    Router --> Service[Business service]
     Service --> Model[SQLAlchemy model]
     Model --> Database[(PostgreSQL)]
     Service --> Router
     Router --> Client
 ```
 
-The direction matters:
+- `routers`: HTTP paths, status codes, and request handling.
+- `schemas`: validates request data and shapes response data.
+- `services`: business rules, calculations, availability checks, and database operations.
+- `models`: database tables and relationships.
+- `db`: database engine, session dependency, and shared SQLAlchemy base.
+- `alembic`: versioned database migrations.
 
-1. A client sends an HTTP request to a router.
-2. The router validates the input using a Pydantic schema.
-3. The router calls a service.
-4. The service contains the business rules and uses SQLAlchemy models to read or write PostgreSQL.
-5. The router returns a validated response schema.
-
-Routers should stay small. They handle HTTP concerns such as paths, status codes, and `404` errors. Services contain business logic such as vehicle-availability checks, price calculation, contract lifecycle, and payment calculation. Models represent database tables and relationships.
-
-## Current project structure
+## Project structure
 
 ```text
 RentalCar_Backend/
-├── app/
-│   ├── main.py                 # FastAPI application, CORS, router registration
-│   ├── core/
-│   │   └── config.py           # Settings loaded from .env
-│   ├── db/
-│   │   ├── base.py             # Shared SQLAlchemy Base class
-│   │   └── database.py         # Engine, database session, get_db dependency
-│   ├── models/
-│   │   ├── enums.py            # Database/domain enums, currently CompanyStatus
-│   │   ├── company.py          # Company SQLAlchemy table model
-│   │   └── __init__.py         # Imports models for Alembic metadata discovery
-│   ├── schemas/
-│   │   ├── company.py          # CompanyCreate, CompanyUpdate, CompanyRead
-│   │   └── __init__.py         # Schema exports
-│   ├── services/
-│   │   └── company_service.py  # Company business operations
-│   ├── routers/
-│   │   └── companies.py        # Company HTTP endpoints/controllers
-│   └── utils/                  # Shared helpers; intentionally empty for now
-├── alembic/
-│   ├── env.py                  # Alembic configuration using app settings and models
-│   └── versions/
-│       └── 20261128_0001_create_companies.py
-│                               # First database migration
-├── alembic.ini                 # Alembic tool configuration
-├── requirements.txt            # Python dependencies
-└── .env                        # Local secrets and environment configuration; never commit
+|-- app/
+|   |-- main.py                   # FastAPI app and router registration
+|   |-- core/config.py            # .env settings
+|   |-- db/
+|   |   |-- base.py               # Shared SQLAlchemy Base
+|   |   `-- database.py           # PostgreSQL engine and get_db dependency
+|   |-- models/                   # Company, Vehicle, Customer, Rental, Driver, Payment
+|   |-- schemas/                  # API request and response validation
+|   |-- services/                 # Business logic per module
+|   `-- routers/                  # HTTP controllers per module
+|-- alembic/
+|   |-- env.py
+|   `-- versions/
+|       |-- 20261128_0001_create_companies.py
+|       `-- c2985e347af2_create_core_rental_tables.py
+|-- alembic.ini
+|-- requirements.txt
+`-- .env                          # Never commit this file
 ```
 
-## Implemented module: Company
+## Database
 
-`Company` is the future tenant boundary: all company-owned records will include a `company_id`. This is necessary so Company A cannot access Company B's data once authentication is introduced.
+The migrations create these tables:
 
-The current model has:
+- `companies`
+- `vehicles`
+- `customers`
+- `rentals`
+- `rental_drivers`
+- `payments`
 
-- `id`: UUID primary key.
-- `name`: required company name.
-- `phone` and `address`: optional contact data.
-- `status`: `active` or `inactive`.
-- `created_at` and `updated_at`: audit timestamps.
+Important rules already enforced:
 
-The initial migration creates the PostgreSQL `companies` table and its `company_status` enum.
+- A registration plate is unique within one company.
+- A contract number is unique within one company.
+- Expected return time must be after departure time.
+- A rental's historical daily price remains on the rental record.
+- Amounts use PostgreSQL `NUMERIC`, not floating-point values.
+- A rental creates its primary-driver record automatically; add only the second driver afterwards.
 
-### Available API endpoints
+## Run locally
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/v1/companies` | Create a company. |
-| `GET` | `/api/v1/companies` | List companies. |
-| `GET` | `/api/v1/companies/{company_id}` | Get one company. |
-| `PATCH` | `/api/v1/companies/{company_id}` | Update company details or status. |
-| `POST` | `/api/v1/companies/{company_id}/deactivate` | Soft-deactivate a company. |
-
-Interactive API documentation is available at `/docs` while the server is running.
-
-## Local setup
-
-### Requirements
-
-- Python and a virtual environment.
-- PostgreSQL.
-- A database named for this project.
-
-### Environment variables
-
-Create a `.env` file with values appropriate for your local environment:
+Create `.env`:
 
 ```env
 PROJECT_NAME=RentalCar_Backend
@@ -140,71 +94,202 @@ ACCESS_TOKEN_EXPIRE_MINUTES=30
 FRONTEND_URL=http://localhost:5173
 ```
 
-Never commit `.env` or real credentials.
-
-### Run the API
+Apply migrations and run the API:
 
 ```powershell
+venv\Scripts\alembic.exe upgrade head
 venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` to use Swagger UI.
+Open Swagger at `http://127.0.0.1:8000/docs`.
 
-## Database migrations
+## API endpoints
 
-Alembic records every database structure change as a versioned migration. Do not manually create production tables.
+There is no authentication yet. Until it is added, `company_id` in the URL scopes each resource request.
 
-Apply all pending migrations:
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST`, `GET` | `/api/v1/companies` | Create or list companies. |
+| `GET`, `PATCH` | `/api/v1/companies/{company_id}` | Read or update a company. |
+| `POST` | `/api/v1/companies/{company_id}/deactivate` | Deactivate a company. |
+| `POST`, `GET` | `/api/v1/companies/{company_id}/vehicles` | Create or list vehicles. |
+| `GET`, `PATCH` | `/api/v1/companies/{company_id}/vehicles/{vehicle_id}` | Read or update a vehicle. |
+| `POST`, `GET` | `/api/v1/companies/{company_id}/customers` | Create or list customers. |
+| `GET`, `PATCH` | `/api/v1/companies/{company_id}/customers/{customer_id}` | Read or update a customer. |
+| `POST`, `GET` | `/api/v1/companies/{company_id}/rentals` | Create or list rentals. |
+| `GET`, `PATCH` | `/api/v1/companies/{company_id}/rentals/{rental_id}` | Read or update a rental. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/start` | Start the rental and mark the vehicle rented. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/pickup` | Record pickup mileage, fuel, and condition. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/extend` | Extend expected return time after availability validation. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/return` | Record return mileage, fuel, condition, and extra fees. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/complete` | Complete a returned rental and make the vehicle available. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/cancel` | Cancel a draft rental. |
+| `POST` | `/api/v1/companies/{company_id}/rentals/{rental_id}/mark-overdue` | Mark an active rental overdue. |
+| `POST`, `GET` | `/api/v1/companies/{company_id}/rentals/{rental_id}/drivers` | Add or list drivers. |
+| `DELETE` | `/api/v1/companies/{company_id}/rentals/{rental_id}/drivers/{driver_id}` | Remove a secondary driver. |
+| `POST`, `GET` | `/api/v1/companies/{company_id}/rentals/{rental_id}/payments` | Add or list payments. |
+| `PATCH` | `/api/v1/companies/{company_id}/rentals/{rental_id}/payments/{payment_id}` | Change payment status or reference. |
+| `GET` | `/api/v1/companies/{company_id}/rentals/{rental_id}/contract-data` | Get contract data as JSON. |
+| `GET` | `/api/v1/companies/{company_id}/rentals/{rental_id}/receipt-data` | Get receipt data as JSON. |
 
-```powershell
-venv\Scripts\alembic.exe upgrade head
+## Bruno test order
+
+Set `baseUrl` to `http://127.0.0.1:8000`. Save IDs returned by each request as `companyId`, `vehicleId`, `primaryCustomerId`, `secondaryCustomerId`, and `rentalId`.
+
+### 1. Create a company
+
+`POST {{baseUrl}}/api/v1/companies`
+
+```json
+{
+  "name": "Encora Car",
+  "phone": "0634942028",
+  "address": "Tangier"
+}
 ```
 
-Check the active database version:
+### 2. Create a vehicle
 
-```powershell
-venv\Scripts\alembic.exe current
+`POST {{baseUrl}}/api/v1/companies/{{companyId}}/vehicles`
+
+```json
+{
+  "registration_plate": "25317-D-40",
+  "brand": "PEUGEOT",
+  "model": "208",
+  "current_mileage": 90883,
+  "daily_price": 250,
+  "status": "available"
+}
 ```
 
-When a new model is ready, create a migration, review it, then apply it:
+### 3. Create the primary customer
 
-```powershell
-venv\Scripts\alembic.exe revision --autogenerate -m "create vehicles"
-venv\Scripts\alembic.exe upgrade head
+`POST {{baseUrl}}/api/v1/companies/{{companyId}}/customers`
+
+```json
+{
+  "full_name": "Bekadim Fouad",
+  "birth_date": "1994-12-04",
+  "nationality": "Moroccan",
+  "address": "Tangier",
+  "phone": "0693696814",
+  "driving_licence_number": "11406329",
+  "driving_licence_issued_at": "2022-03-23",
+  "passport_number": "",
+  "national_id_number": "R361653",
+  "national_id_issued_at": "2021-11-08"
+}
 ```
 
-## Development roadmap
+Create the second driver with the same endpoint and save `secondaryCustomerId`.
 
-### Phase 1 — core rental workflow
+### 4. Create a rental
 
-1. Company module — database and API completed.
-2. Vehicle, Customer, Rental, RentalDriver, and Payment — database models and migration completed.
-3. Vehicle module — schemas, service, and API.
-4. Customer module — schemas, service, and API; includes the driving licence and identity details required by the contract.
-5. Rental, RentalDriver, and Payment modules — schemas, services, and APIs for contract dates, locations, mileage, fuel, drivers, deposits, and payments.
-6. Enforce vehicle availability and prevent overlapping rentals.
-7. Add automated tests for the modules and business rules.
+`POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals`
 
-### Future phases
+```json
+{
+  "vehicle_id": "{{vehicleId}}",
+  "primary_customer_id": "{{primaryCustomerId}}",
+  "contract_number": "4576648615",
+  "departure_at": "2026-11-09T22:00:00+01:00",
+  "expected_return_at": "2026-11-10T22:00:00+01:00",
+  "delivery_location": "Tangier",
+  "return_location": "Tangier",
+  "insurance_type": "all risk",
+  "daily_price": 250,
+  "extra_fees": 0,
+  "has_gps": true,
+  "has_air_conditioning": true
+}
+```
 
-- Authentication, users, roles, and server-side tenant isolation.
-- Reservations before rental conversion.
-- Vehicle inspections, damage reports, photos, and document generation.
-- Branches, staff, maintenance, invoices, and reports.
-- SaaS subscriptions, platform administration, notifications, and public booking.
+### 5. Add the second driver
 
-## Important implementation rules
+`POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/drivers`
 
-- Money uses `Decimal` / PostgreSQL numeric values, never floating-point values.
-- Dates are stored with time-zone awareness where a time is needed.
-- Historical rental prices, mileage, and payments are kept on the rental/payment records; changing a vehicle later must not alter an old contract.
-- Future tenant IDs will come from authenticated server-side context, never from an untrusted frontend request.
-- Business operations must be validated on the server, especially availability and payment totals.
+```json
+{
+  "customer_id": "{{secondaryCustomerId}}",
+  "driver_type": "secondary"
+}
+```
 
-## Verification performed
+### 6. Add a deposit/payment
 
-- Python compilation for the application and Alembic files succeeded.
-- Alembic generated valid PostgreSQL SQL for the first migration.
-- Migration `20261128_0001` was applied successfully.
-- `GET /api/v1/companies` returned `200 OK`.
-- OpenAPI documentation generation returned `200 OK`.
+`POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/payments`
+
+```json
+{
+  "amount": 250,
+  "payment_type": "payment",
+  "payment_method": "cash",
+  "status": "completed"
+}
+```
+
+After the payment, get the rental again to see its recalculated `advance_amount` and `remaining_amount`.
+
+### 7. Rental lifecycle
+
+Start the rental:
+
+```http
+POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/start
+```
+
+Record pickup:
+
+```http
+POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/pickup
+Content-Type: application/json
+```
+
+```json
+{
+  "pickup_mileage": 90883,
+  "pickup_fuel_level": 50,
+  "pickup_condition_notes": "No visible damage"
+}
+```
+
+To extend a rental, send a later return time:
+
+```json
+{
+  "expected_return_at": "2026-11-11T22:00:00+01:00"
+}
+```
+
+Record return:
+
+```http
+POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/return
+Content-Type: application/json
+```
+
+```json
+{
+  "actual_return_at": "2026-11-10T21:30:00+01:00",
+  "return_mileage": 91020,
+  "return_fuel_level": 45,
+  "return_condition_notes": "Returned in good condition",
+  "extra_fees": 0
+}
+```
+
+Then complete it:
+
+```http
+POST {{baseUrl}}/api/v1/companies/{{companyId}}/rentals/{{rentalId}}/complete
+```
+
+Only a `draft` rental can be cancelled. Only an `active` or `overdue` rental can be returned or completed.
+
+## Next target
+
+1. Create a Bruno collection file and automated API tests.
+2. Add authentication and replace URL-supplied tenant scoping with authenticated tenant context.
+3. Add real PDF generation, signatures, uploaded files, and inspection photos.
+4. Add reservation, inspection/damage, maintenance, branch, and invoice modules incrementally.
