@@ -2,6 +2,8 @@
 
 FastAPI backend for a car-rental management system. This first version follows the client's paper rental contract: vehicle, drivers, rental dates, mileage, fuel, price, deposits, and payments.
 
+For a concise handoff to another developer or AI agent, read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+
 ## Current scope
 
 The implemented first-version entities are:
@@ -14,6 +16,18 @@ The implemented first-version entities are:
 - `Payment`: deposit, payment, or refund for a rental.
 
 Future modules such as authentication, reservations, branches, maintenance, invoices, documents, and reports are intentionally out of scope for now.
+
+## Latest backend update
+
+The first rental workflow is now available for Bruno testing:
+
+- Vehicle and customer create/list/read/update operations.
+- Rental creation with automatic primary-driver creation.
+- Secondary-driver add, list, and remove operations.
+- Payment creation, list, and status/reference update operations.
+- Rental lifecycle operations: start, pickup, extend, return, complete, cancel, and mark overdue.
+- JSON endpoints for contract data and receipt data.
+- Rental overlap validation for open rentals on the same vehicle.
 
 ## Architecture
 
@@ -109,6 +123,9 @@ There is no authentication yet. Until it is added, `company_id` in the URL scope
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/` | API welcome message. |
+| `GET` | `/health` | Health check. |
+| `GET` | `/docs` | Swagger UI documentation. |
 | `POST`, `GET` | `/api/v1/companies` | Create or list companies. |
 | `GET`, `PATCH` | `/api/v1/companies/{company_id}` | Read or update a company. |
 | `POST` | `/api/v1/companies/{company_id}/deactivate` | Deactivate a company. |
@@ -135,6 +152,14 @@ There is no authentication yet. Until it is added, `company_id` in the URL scope
 ## Bruno test order
 
 Set `baseUrl` to `http://127.0.0.1:8000`. Save IDs returned by each request as `companyId`, `vehicleId`, `primaryCustomerId`, `secondaryCustomerId`, and `rentalId`.
+
+Use `Content-Type: application/json` on every `POST` and `PATCH` request with a JSON body. The API is unauthenticated for now.
+
+### 0. Confirm the API is running
+
+```http
+GET {{baseUrl}}/health
+```
 
 ### 1. Create a company
 
