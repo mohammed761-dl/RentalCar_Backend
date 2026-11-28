@@ -1,0 +1,54 @@
+{
+  "_comment": "Documented using Lucid for VS Code: https://marketplace.visualstudio.com/items?itemName=LucidSoftware.lucidforvscode",
+  "schemaVersion": 2,
+  "diagrams": [
+    {
+      "documentId": "4fe867da-e846-4559-a2ba-96cf59406773",
+      "title": "class diagram RentCar",
+      "pages": [
+        {
+          "id": "0_0",
+          "title": "Page 1"
+        },
+        {
+          "id": "vKIQk3RD0I6O",
+          "title": "Page 2"
+        }
+      ],
+      "artifacts": [
+        {
+          "fileName": "class_diagram_rentcar_4fe867da-e846-4559-a2ba-96cf59406773_0_0.png",
+          "format": "png",
+          "scope": {
+            "type": "page",
+            "pageId": "0_0"
+          },
+          "actionHistoryLength": 163,
+          "exportOptions": {
+            "crop": {
+              "type": "content"
+            },
+            "dpi": 160,
+            "includePageFill": false
+          }
+        },
+        {
+          "fileName": "class_diagram_rentcar_4fe867da-e846-4559-a2ba-96cf59406773_vkiqk3rd0i6o.png",
+          "format": "png",
+          "scope": {
+            "type": "page",
+            "pageId": "vKIQk3RD0I6O"
+          },
+          "actionHistoryLength": 206,
+          "exportOptions": {
+            "crop": {
+              "type": "content"
+            },
+            "dpi": 160,
+            "includePageFill": false
+          }
+        }
+      ]
+    }
+  ]
+}
